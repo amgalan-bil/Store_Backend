@@ -2,17 +2,35 @@ const orderModel = require("../models/orderModel");
 
 const createOrder = async (req, res) => {
   try {
-    const { nameAndGrade, items, totalPrice, Paid } = req.body;
-    const createOrder = await orderModel.create({
+    const { nameAndGrade, items, totalPrice } = req.body;
+
+    // 1️⃣ Update product quantities
+    for (const item of items) {
+      const product = await productModel.findById(item.productId);
+
+      if (!product) {
+        return res.status(404).send(`Product not found: ${item.productId}`);
+      }
+
+      // Prevent negative stock
+      if (product.quantity < item.quantity) {
+        return res.status(400).send(`Not enough stock for ${product.name}`);
+      }
+
+      product.quantity -= item.quantity;
+      await product.save();
+    }
+
+    const createdOrder = await orderModel.create({
       nameAndGrade,
       items,
       totalPrice,
-      Paid,
     });
-    res.status(200).send(createOrder);
+
+    res.status(200).send(createdOrder);
   } catch (err) {
+    console.error(err);
     res.status(500).send(err);
-    console.log(err);
   }
 };
 
